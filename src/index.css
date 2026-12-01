@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+/* Wedding Community Board brand palette, carried over from the original
+   Apps Script prototype. Exposed as Tailwind utilities (bg-brand-green,
+   text-brand-muted, border-brand-border, ...) via Tailwind v4's CSS-first
+   theme. */
+@theme {
+  --color-brand-bg: #f7f5f0;
+  --color-brand-cream: #fdfbf7;
+  --color-brand-ink: #3e362e;
+  --color-brand-green: #2d4739;
+  --color-brand-green-dark: #22362b;
+  --color-brand-brown: #8c6d46;
+  --color-brand-brown-dark: #735837;
+  --color-brand-border: #e5dec9;
+  --color-brand-border-strong: #dcd3c4;
+  --color-brand-input-border: #ddd4c5;
+  --color-brand-chip: #efe9dc;
+  --color-brand-chip-dark: #ddd5c7;
+  --color-brand-muted: #6b5b4b;
+  --color-brand-muted-2: #7a6a58;
+  --color-brand-text-soft: #5c4d3c;
+  --color-brand-subtext: #d8cfc4;
+  --color-brand-empty: #efece6;
+  --color-brand-divider: #f0eae1;
+
+  --font-sans: "Prompt", sans-serif;
+}
+
+body {
+  background-color: var(--color-brand-bg);
+  color: var(--color-brand-ink);
+  font-family: var(--font-sans);
+}
