@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { EmptyState } from '../components/EmptyState'
+import { GiftQrCard } from '../components/GiftQrCard'
 import { ErrorNotice, Loader } from '../components/Loader'
 import { SectionHeader } from '../components/SectionHeader'
 import { WishCard } from '../components/WishCard'
@@ -21,6 +22,7 @@ export function WishesPage() {
         actionLabel="✍️ อวยพร"
         onAction={() => setShowUpload(true)}
       />
+      <GiftQrCard />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {data.wishes.length ? (
           data.wishes.map((wish, idx) => <WishCard key={idx} wish={wish} />)
