@@ -4,6 +4,8 @@ import { Modal } from './Modal'
 const INFO_ROWS: Array<{ label: string; key: keyof SingleProfile }> = [
   { label: 'ความสัมพันธ์กับบ่าวสาว', key: 'relation' },
   { label: 'Facebook', key: 'facebook' },
+  { label: 'Instagram', key: 'instagram' },
+  { label: 'LINE ID', key: 'lineId' },
   { label: 'สนใจทำความรู้จักกับ', key: 'lookingFor' },
   { label: 'โสดมาแล้ว', key: 'singleDuration' },
   { label: 'กำลังมองหาความสัมพันธ์แบบ', key: 'relGoal' },
