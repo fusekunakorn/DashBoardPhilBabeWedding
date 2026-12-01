@@ -9,10 +9,14 @@ export interface SingleProfile {
   job?: string
   province?: string
   relation?: string
+  facebook?: string
   instagram?: string
   lineId?: string
   bio?: string
   mainPhoto?: string
+  /** Full photo set when the source profile allows more than one (e.g. the
+   * RSVP form's "up to 5 photos" question) — mainPhoto is photos[0]. */
+  photos?: string[]
   // Extra fields shown on the full-profile modal. The submit form doesn't
   // collect these yet; they're here so the Sheet (and a future richer form)
   // can carry them without a type change.

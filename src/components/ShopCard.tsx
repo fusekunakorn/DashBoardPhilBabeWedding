@@ -3,7 +3,13 @@ import type { ShopItem } from '../types'
 export function ShopCard({ shop }: { shop: ShopItem }) {
   return (
     <div className="bg-white rounded-2xl overflow-hidden shadow-sm border border-brand-border flex flex-col">
-      <img src={shop.image} alt={shop.name} loading="lazy" className="w-full h-52 object-cover bg-brand-empty" />
+      {shop.image ? (
+        <img src={shop.image} alt={shop.name} loading="lazy" className="w-full h-52 object-cover bg-brand-empty" />
+      ) : (
+        <div className="w-full h-24 flex items-center justify-center bg-brand-empty text-brand-muted-2 text-xs">
+          ไม่มีรูปภาพ
+        </div>
+      )}
       <div className="p-4 flex-1 flex flex-col justify-between">
         <div>
           {shop.category && (

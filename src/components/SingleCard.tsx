@@ -4,12 +4,18 @@ export function SingleCard({ profile, onOpenProfile }: { profile: SingleProfile;
   return (
     <div className="bg-white rounded-2xl overflow-hidden shadow-sm border border-brand-border flex flex-col">
       <div className="relative">
-        <img
-          src={profile.mainPhoto}
-          alt={profile.nickname}
-          loading="lazy"
-          className="w-full aspect-square object-cover bg-brand-empty"
-        />
+        {profile.mainPhoto ? (
+          <img
+            src={profile.mainPhoto}
+            alt={profile.nickname}
+            loading="lazy"
+            className="w-full aspect-square object-cover bg-brand-empty"
+          />
+        ) : (
+          <div className="w-full aspect-square flex items-center justify-center bg-brand-empty text-brand-muted-2 text-xs">
+            ไม่มีรูปภาพ
+          </div>
+        )}
         {profile.relation && (
           <span className="absolute top-3 left-3 bg-brand-green/90 text-white text-[11px] px-2.5 py-1 rounded-full">
             {profile.relation}

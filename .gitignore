@@ -40,3 +40,6 @@ npm-debug.log*
 
 ### Apps Script (backend) ###
 google-apps-script/.clasp.json
+
+### Claude Code local state ###
+.claude/

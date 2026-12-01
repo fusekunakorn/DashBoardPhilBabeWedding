@@ -55,6 +55,45 @@ live `/exec` URL.
 - CI deploy (GitHub Actions): repo **Settings > Secrets and variables >
   Actions > Variables**, add `VITE_API_URL` with the same value.
 
+## The existing RSVP form (Shop + Singles, read-only)
+
+Shop and Singles entries on the dashboard come from **two merged sources**:
+your own existing RSVP Google Form responses (read-only), plus whatever
+comes in through the dashboard's own "+ ฝากร้าน" / "+ สมัครรวมตัวคนโสด"
+buttons (written to this script's own `Shop`/`Single` sheets, same as
+before). Wishes only ever come from the dashboard's own form — the RSVP
+form doesn't collect those.
+
+This needs two things the plain setup above doesn't:
+
+1. **Run `fixRsvpImageSharing()` once** from the editor (pick it from the
+   function dropdown, Run, authorize Drive access if asked). Photos guests
+   upload through a Google Form land in Drive shared only with the form's
+   owner, not "anyone with the link" — without this, every photo shows as
+   broken on the dashboard. Put it on an **hourly time trigger** too
+   (clock icon on the left > Add Trigger > `fixRsvpImageSharing` >
+   Time-driven > Hour timer) so new responses' photos get fixed
+   automatically, since redeploying doesn't re-run it for you.
+2. **Privacy filter**: a single profile only appears on the dashboard if
+   the RSVP form's consent question ("ยินยอมให้นำข้อมูลไปแสดงใน QR Code
+   ภายในงาน") was answered exactly `ยินยอม`. Anything else — blank, a typo,
+   an explicit no — is excluded. This can't be changed from the Sheet; it's
+   intentionally opt-in only, in `Code.gs`'s `RSVP_CONSENT_YES` constant.
+
+**This is fragile in one specific way**: the code finds each field by
+*column position* (e.g. "the nickname is always column 54"), matching the
+live Form's question order as of when this was written. If you add,
+remove, or reorder a question in the Form later, the position-based
+mapping goes stale *silently* — data lands in the wrong field instead of
+erroring. After editing the Form, run `debugRsvpHeaders()` from the editor,
+compare its logged column list against `RSVP_COL` / `RSVP_SHOP_FIELDS` /
+`RSVP_SINGLE_FIELDS` near the top of `Code.gs`, and update those if
+anything shifted.
+
+The RSVP spreadsheet ID is hardcoded in `Code.gs` as
+`RSVP_DEFAULT_SPREADSHEET_ID` (override by setting a `RSVP_SPREADSHEET_ID`
+Script Property instead, if you ever point this at a different form).
+
 ## Data model
 
 | Sheet     | Columns |

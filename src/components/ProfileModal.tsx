@@ -3,6 +3,7 @@ import { Modal } from './Modal'
 
 const INFO_ROWS: Array<{ label: string; key: keyof SingleProfile }> = [
   { label: 'ความสัมพันธ์กับบ่าวสาว', key: 'relation' },
+  { label: 'Facebook', key: 'facebook' },
   { label: 'สนใจทำความรู้จักกับ', key: 'lookingFor' },
   { label: 'โสดมาแล้ว', key: 'singleDuration' },
   { label: 'กำลังมองหาความสัมพันธ์แบบ', key: 'relGoal' },
@@ -17,11 +18,14 @@ const INFO_ROWS: Array<{ label: string; key: keyof SingleProfile }> = [
 
 export function ProfileModal({ profile, onClose }: { profile: SingleProfile; onClose: () => void }) {
   const rows = INFO_ROWS.filter((row) => profile[row.key])
+  const extraPhotos = (profile.photos ?? []).slice(1) // [0] is already the header image
 
   return (
     <Modal onClose={onClose} maxWidth="max-w-lg">
       <div className="relative">
-        <img src={profile.mainPhoto} className="w-full max-h-80 object-cover bg-brand-empty" />
+        {profile.mainPhoto && (
+          <img src={profile.mainPhoto} className="w-full max-h-80 object-cover bg-brand-empty" />
+        )}
         <button
           onClick={onClose}
           className="absolute top-3 right-3 bg-black/60 text-white w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold"
@@ -49,6 +53,16 @@ export function ProfileModal({ profile, onClose }: { profile: SingleProfile; onC
             </div>
           ))}
         </div>
+        {extraPhotos.length > 0 && (
+          <div>
+            <div className="text-xs text-brand-brown font-semibold mb-1.5">รูปภาพเพิ่มเติม</div>
+            <div className="grid grid-cols-3 gap-2">
+              {extraPhotos.map((src, i) => (
+                <img key={i} src={src} loading="lazy" className="w-full aspect-square object-cover rounded-lg bg-brand-empty" />
+              ))}
+            </div>
+          </div>
+        )}
         {profile.hobbyPhoto && (
           <div>
             <div className="text-xs text-brand-brown font-semibold mb-1.5">รูปภาพขณะทำงานอดิเรก</div>

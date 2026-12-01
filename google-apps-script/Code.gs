@@ -12,6 +12,13 @@
  *   POST -> { type: 'singles' | 'shops' | 'wishes', payload: {...} }
  *           body sent as text/plain-encoded JSON (see frontend src/api/client.ts
  *           for why: it's what keeps the request CORS-simple).
+ *
+ * Shops and Singles shown on the dashboard come from TWO sources, merged:
+ *   1. The couple's existing RSVP Google Form responses (read-only — see
+ *      the RSVP_* section below)
+ *   2. This script's own Shop/Single sheets, written by the dashboard's
+ *      own "+ ฝากร้าน" / "+ สมัครรวมตัวคนโสด" buttons
+ * Wishes only ever come from (2) — the RSVP form doesn't collect those.
  */
 
 const SINGLE_SHEET = 'Single'
@@ -38,6 +45,214 @@ const SHOP_HEADERS = [
 const WISH_HEADERS = ['timestamp', 'author', 'relation', 'message', 'image']
 
 const UPLOAD_ROOT_FOLDER = 'Wedding Upload'
+
+// ---------------------------------------------------------------------
+// RSVP Google Form responses (read-only)
+//
+// This is a SEPARATE spreadsheet from the one this script is bound to —
+// the couple's existing RSVP form, which also collects "ฝากร้าน" (up to 3
+// shops per respondent) and "รวมตัวคนโสด" sign-ups inside the same wide
+// response row. Position-based column parsing is fragile: if a question
+// is added, removed, or reordered in the live Form, RSVP_COL below goes
+// stale silently (wrong data in the wrong field, not an error). After any
+// edit to the Form, run debugRsvpHeaders() and re-check this mapping.
+// ---------------------------------------------------------------------
+
+const RSVP_SHEET_NAME = 'การตอบแบบฟอร์ม 1'
+const RSVP_DEFAULT_SPREADSHEET_ID = '1Gh20HNdsmEgHQ-OL_mK0ud-KmjVWEU79TK7d5fo4ijQ'
+
+// 0-based column indices, read from the sheet as of Dec 2026.
+const RSVP_COL = {
+  SHOP_INTEREST: 13,
+  SHOP_BLOCK_STARTS: [14, 27, 40], // 3 shop blocks, 12 columns each
+  SINGLE_INTEREST: 52,
+  SINGLE_START: 53,
+}
+
+// Field order within each 12-column shop block.
+const RSVP_SHOP_FIELDS = [
+  'name', 'category', 'categoryDetail', 'desc', 'facebook', 'instagram',
+  'lineId', 'website', 'phone', 'orderLink', 'qrLink', 'photoRaw',
+]
+
+// Field order within the 23-column singles block (8.1–8.23).
+const RSVP_SINGLE_FIELDS = [
+  'nickname', 'gender', 'lookingFor', 'photosRaw', 'relation', 'age', 'job',
+  'province', 'hobbies', 'hobbyPhotoRaw', 'singleDuration', 'relGoal',
+  'facebook', 'instagram', 'lineId', 'bio', 'lookingInRel', 'personality',
+  'greenFlags', 'firstDate', 'loveLanguage', 'preferredContact', 'consent',
+]
+
+// Only this exact value means "yes, show my profile publicly". Anything
+// else (blank, "ไม่ยินยอม", a typo) is treated as "no" — opt-in, not opt-out.
+const RSVP_CONSENT_YES = 'ยินยอม'
+
+function getRsvpSheet_() {
+  const id = PropertiesService.getScriptProperties().getProperty('RSVP_SPREADSHEET_ID') || RSVP_DEFAULT_SPREADSHEET_ID
+  const ss = SpreadsheetApp.openById(id)
+  return ss.getSheetByName(RSVP_SHEET_NAME) || ss.getSheets()[0]
+}
+
+function readRsvpRows_() {
+  const sheet = getRsvpSheet_()
+  if (sheet.getLastRow() < 2) return []
+  return sheet.getDataRange().getValues().slice(1)
+}
+
+function readRsvpBlock_(row, start, fields) {
+  const data = {}
+  fields.forEach(function (field, i) {
+    data[field] = row[start + i]
+  })
+  return data
+}
+
+function getRsvpShops_() {
+  const shops = []
+  readRsvpRows_().forEach(function (row) {
+    RSVP_COL.SHOP_BLOCK_STARTS.forEach(function (start) {
+      const block = readRsvpBlock_(row, start, RSVP_SHOP_FIELDS)
+      const name = String(block.name || '').trim()
+      if (!name) return // blank block = this respondent didn't fill in a shop here
+
+      shops.push({
+        name: name,
+        // The dropdown category is sometimes a generic "อื่น ๆ — ระบุรายละเอียด";
+        // prefer the free-text detail field when the respondent filled it in.
+        category: String(block.categoryDetail || block.category || '').trim(),
+        desc: String(block.desc || '').trim(),
+        facebook: block.facebook || '',
+        instagram: block.instagram || '',
+        lineId: block.lineId || '',
+        website: block.website || '',
+        phone: block.phone || '',
+        orderLink: block.orderLink || '',
+        qrLink: block.qrLink || '',
+        image: driveLinksToImageUrls_(block.photoRaw)[0] || '',
+      })
+    })
+  })
+  return shops
+}
+
+function getRsvpSingles_() {
+  const singles = []
+  readRsvpRows_().forEach(function (row) {
+    const data = readRsvpBlock_(row, RSVP_COL.SINGLE_START, RSVP_SINGLE_FIELDS)
+    const nickname = String(data.nickname || '').trim()
+    if (!nickname) return
+    if (String(data.consent || '').trim() !== RSVP_CONSENT_YES) return // privacy opt-in, see above
+
+    const photos = driveLinksToImageUrls_(data.photosRaw)
+    singles.push({
+      nickname: nickname,
+      age: data.age || '',
+      gender: data.gender || '',
+      job: data.job || '',
+      province: data.province || '',
+      relation: data.relation || '',
+      facebook: data.facebook || '',
+      instagram: data.instagram || '',
+      lineId: data.lineId || '',
+      bio: data.bio || '',
+      mainPhoto: photos[0] || '',
+      photos: photos,
+      lookingFor: data.lookingFor || '',
+      singleDuration: data.singleDuration || '',
+      relGoal: data.relGoal || '',
+      lookingInRel: data.lookingInRel || '',
+      hobbies: data.hobbies || '',
+      personality: data.personality || '',
+      greenFlags: data.greenFlags || '',
+      firstDate: data.firstDate || '',
+      loveLanguage: data.loveLanguage || '',
+      preferredContact: data.preferredContact || '',
+      hobbyPhoto: driveLinksToImageUrls_(data.hobbyPhotoRaw)[0] || '',
+    })
+  })
+  return singles
+}
+
+/** "id1, id2, ..." (comma-separated Drive "open?id=" / "file/d/.../view" links) -> hotlink URLs. */
+function driveLinksToImageUrls_(raw) {
+  if (!raw) return []
+  return String(raw)
+    .split(',')
+    .map(function (s) { return s.trim() })
+    .filter(Boolean)
+    .map(extractDriveFileId_)
+    .filter(Boolean)
+    .map(function (id) { return 'https://lh3.googleusercontent.com/d/' + id })
+}
+
+function extractDriveFileId_(link) {
+  const match = /[-\w]{20,}/.exec(link)
+  return match ? match[0] : ''
+}
+
+/**
+ * Run this once from the editor (and again after a batch of new RSVP
+ * responses, or put it on an hourly time trigger — Triggers (clock icon) >
+ * Add Trigger > fixRsvpImageSharing > Time-driven > Hour timer).
+ *
+ * Files guests upload through a Google Form land in Drive shared only
+ * with the form's owner — not "anyone with the link" — so an <img> tag
+ * pointing at them 404s for every other visitor. This finds every photo
+ * referenced by an opted-in profile or a filled-in shop block and shares
+ * just those files as view-only, link-accessible.
+ */
+function fixRsvpImageSharing() {
+  const ids = {}
+  function collect(raw) {
+    if (!raw) return
+    String(raw)
+      .split(',')
+      .map(function (s) { return s.trim() })
+      .filter(Boolean)
+      .forEach(function (link) {
+        const id = extractDriveFileId_(link)
+        if (id) ids[id] = true
+      })
+  }
+
+  readRsvpRows_().forEach(function (row) {
+    RSVP_COL.SHOP_BLOCK_STARTS.forEach(function (start) {
+      const block = readRsvpBlock_(row, start, RSVP_SHOP_FIELDS)
+      if (String(block.name || '').trim()) collect(block.photoRaw)
+    })
+    const single = readRsvpBlock_(row, RSVP_COL.SINGLE_START, RSVP_SINGLE_FIELDS)
+    if (String(single.nickname || '').trim() && String(single.consent || '').trim() === RSVP_CONSENT_YES) {
+      collect(single.photosRaw)
+      collect(single.hobbyPhotoRaw)
+    }
+  })
+
+  let fixed = 0
+  let failed = 0
+  Object.keys(ids).forEach(function (id) {
+    try {
+      DriveApp.getFileById(id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW)
+      fixed++
+    } catch (e) {
+      failed++
+      Logger.log('Could not fix sharing for %s: %s', id, e.message)
+    }
+  })
+  Logger.log('fixRsvpImageSharing: %s file(s) found, %s shared OK, %s failed.', Object.keys(ids).length, fixed, failed)
+}
+
+/**
+ * Debug helper: logs every RSVP sheet column with its 0-based index.
+ * Run after editing the live Form, and diff against RSVP_COL /
+ * RSVP_SHOP_FIELDS / RSVP_SINGLE_FIELDS above if anything looks shifted.
+ */
+function debugRsvpHeaders() {
+  const sheet = getRsvpSheet_()
+  const headers = sheet.getDataRange().getValues()[0]
+  headers.forEach(function (h, i) {
+    Logger.log('%s: %s', i, h)
+  })
+}
 
 function doGet() {
   return jsonResponse_(getDashboardData_())
@@ -66,9 +281,21 @@ function doPost(e) {
 }
 
 function getDashboardData_() {
+  // The RSVP spreadsheet is someone else's document (well, yours, but a
+  // separate file) — don't let it being briefly unreachable take down the
+  // rest of the dashboard.
+  let rsvpShops = []
+  let rsvpSingles = []
+  try {
+    rsvpShops = getRsvpShops_()
+    rsvpSingles = getRsvpSingles_()
+  } catch (e) {
+    Logger.log('Could not read RSVP sheet: %s', e.message)
+  }
+
   return {
-    singles: readSheetAsObjects_(SINGLE_SHEET),
-    shops: readSheetAsObjects_(SHOP_SHEET),
+    singles: rsvpSingles.concat(readSheetAsObjects_(SINGLE_SHEET)),
+    shops: rsvpShops.concat(readSheetAsObjects_(SHOP_SHEET)),
     wishes: readSheetAsObjects_(WISH_SHEET),
     settings: readSettings_(),
   }
