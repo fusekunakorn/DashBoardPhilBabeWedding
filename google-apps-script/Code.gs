@@ -293,12 +293,43 @@ function getDashboardData_() {
     Logger.log('Could not read RSVP sheet: %s', e.message)
   }
 
+  const settings = readSettings_()
+  const shops = rsvpShops.concat(readSheetAsObjects_(SHOP_SHEET))
+  const singles = rsvpSingles.concat(readSheetAsObjects_(SINGLE_SHEET))
+
   return {
-    singles: rsvpSingles.concat(readSheetAsObjects_(SINGLE_SHEET)),
-    shops: rsvpShops.concat(readSheetAsObjects_(SHOP_SHEET)),
+    singles: sortByPinnedNames_(singles, settings.pinnedSingles, 'nickname'),
+    shops: sortByPinnedNames_(shops, settings.pinnedShops, 'name'),
     wishes: readSheetAsObjects_(WISH_SHEET),
-    settings: readSettings_(),
+    settings: settings,
   }
+}
+
+/**
+ * Moves items whose `nameField` matches an entry in `pinnedCsv` to the
+ * front, in the order they're listed there — everyone else keeps their
+ * existing relative order after. `pinnedCsv` is a comma-separated string
+ * (from the Setting sheet's `pinnedShops` / `pinnedSingles` row), matched
+ * case-insensitively; no match for a pinned name just means nothing moves.
+ */
+function sortByPinnedNames_(items, pinnedCsv, nameField) {
+  if (!pinnedCsv) return items
+  const pinned = String(pinnedCsv)
+    .split(',')
+    .map(function (s) { return s.trim().toLowerCase() })
+    .filter(Boolean)
+  if (!pinned.length) return items
+
+  return items
+    .map(function (item, i) { return { item: item, i: i } })
+    .sort(function (a, b) {
+      const rankA = pinned.indexOf(String(a.item[nameField] || '').trim().toLowerCase())
+      const rankB = pinned.indexOf(String(b.item[nameField] || '').trim().toLowerCase())
+      const scoreA = rankA === -1 ? pinned.length : rankA
+      const scoreB = rankB === -1 ? pinned.length : rankB
+      return scoreA !== scoreB ? scoreA - scoreB : a.i - b.i // stable for everything unpinned
+    })
+    .map(function (x) { return x.item })
 }
 
 function addSingle_(payload) {

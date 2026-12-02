@@ -101,7 +101,17 @@ Script Property instead, if you ever point this at a different form).
 | `Single`  | timestamp, nickname, age, gender, job, province, relation, instagram, lineId, bio, mainPhoto, lookingFor, singleDuration, relGoal, lookingInRel, hobbies, personality, greenFlags, firstDate, loveLanguage, preferredContact, hobbyPhoto |
 | `Shop`    | timestamp, name, category, desc, lineId, instagram, orderLink, image, facebook, phone, website, qrLink |
 | `Wish`    | timestamp, author, relation, message, image |
-| `Setting` | key, value (free-form; the frontend currently reads `coupleNames` and `tagline`) |
+| `Setting` | key, value (free-form; the frontend currently reads `coupleNames`, `tagline`, `pinnedShops`, `pinnedSingles`) |
+
+## Pinning an entry to the top
+
+Add a row to `Setting`: key `pinnedShops` (or `pinnedSingles`), value a
+comma-separated list of exact names/nicknames, in the order you want them
+first — e.g. `pinnedShops` = `Happy Fri'Dough, Saranya Clinic`. Matching is
+case-insensitive; a name with no match just has no effect. No redeploy
+needed — it's read fresh on every page load. (Requires the
+`sortByPinnedNames_` change in `Code.gs` from Dec 2026 or later — re-paste
+the file if your deployment predates it.)
 
 The columns past `mainPhoto` / `image` in `Single` and `Shop` aren't filled
 in by the current submit forms — they exist so you (or a future richer
